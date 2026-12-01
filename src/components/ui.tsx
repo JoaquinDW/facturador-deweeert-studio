@@ -1,4 +1,4 @@
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ComponentProps, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -8,8 +8,8 @@ export function Button({ variant = 'secondary', size = 'md', className, ...p }: 
     <button
       {...p}
       className={cx(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap',
-        size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-sm',
+        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap',
+        size === 'sm' ? 'min-h-9 px-3 py-1.5 text-sm' : 'min-h-11 px-4 py-2.5 text-base',
         variant === 'primary' && 'bg-brand text-white hover:bg-brand-dark shadow-sm',
         variant === 'accent' && 'bg-accent text-white hover:opacity-90 shadow-sm',
         variant === 'secondary' && 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 shadow-sm',
@@ -23,16 +23,16 @@ export function Button({ variant = 'secondary', size = 'md', className, ...p }: 
 
 export function Field({ label, children, className, hint }: { label: string; children: ReactNode; className?: string; hint?: string }) {
   return (
-    <label className={cx('block', className)}>
-      <span className="mb-1 block text-xs font-medium text-slate-500">{label}</span>
+    <label className={cx('block min-w-0', className)}>
+      <span className="mb-1.5 block text-sm font-medium text-slate-700">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-slate-400">{hint}</span>}
+      {hint && <span className="mt-1.5 block text-sm leading-relaxed text-slate-500">{hint}</span>}
     </label>
   )
 }
 
-const inputCls = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/15'
-export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(inputCls, className)} />
+const inputCls = 'min-h-11 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-800 outline-none transition-colors placeholder:text-slate-500 hover:border-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500'
+export const Input = ({ className, ...p }: ComponentProps<'input'>) => <input {...p} data-autofocus={p.autoFocus || undefined} className={cx(inputCls, className)} />
 export const NumberInput = ({ value, onValue, className, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: number; onValue: (n: number) => void }) => (
   <input
     type="number"
@@ -44,18 +44,18 @@ export const NumberInput = ({ value, onValue, className, ...p }: Omit<InputHTMLA
   />
 )
 export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputCls, 'pr-8', className)} />
-export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea rows={3} {...p} className={cx(inputCls, className)} />
+export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea rows={3} {...p} className={cx(inputCls, 'resize-y', className)} />
 
 export function Card({ children, className, title, actions }: { children: ReactNode; className?: string; title?: ReactNode; actions?: ReactNode }) {
   return (
-    <section className={cx('rounded-xl border border-slate-200 bg-white shadow-sm', className)}>
+    <section className={cx('rounded-xl border border-slate-200 bg-white', className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
-          <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
-          <div className="flex gap-2">{actions}</div>
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <h2 className="text-base font-semibold text-slate-800">{title}</h2>
+          <div className="flex flex-wrap items-center gap-2">{actions}</div>
         </header>
       )}
-      <div>{children}</div>
+      <div className="card-content">{children}</div>
     </section>
   )
 }
@@ -64,8 +64,8 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-brand">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+        <h1 className="text-3xl font-bold tracking-tight text-brand">{title}</h1>
+        {subtitle && <p className="mt-1.5 text-base text-slate-600">{subtitle}</p>}
       </div>
       <div className="flex flex-wrap gap-2">{actions}</div>
     </div>
@@ -81,7 +81,7 @@ const badgeColors: Record<string, string> = {
   anulada: 'bg-slate-100 text-slate-500 ring-slate-200',
   alta: 'bg-rose-50 text-rose-700 ring-rose-200',
   media: 'bg-slate-50 text-slate-600 ring-slate-200',
-  baja: 'bg-slate-50 text-slate-400 ring-slate-200',
+  baja: 'bg-slate-50 text-slate-600 ring-slate-200',
   desarrollo: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
   gestion: 'bg-sky-50 text-sky-700 ring-sky-200',
   gasto: 'bg-orange-50 text-orange-700 ring-orange-200',
@@ -101,29 +101,36 @@ export function Badge({ value, children }: { value: string; children?: ReactNode
 }
 
 export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
   useEffect(() => {
-    if (!open) return
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [open, onClose])
-  if (!open) return null
+    if (!open || !dialog.current) return
+    const element = dialog.current
+    const previousOverflow = document.body.style.overflow
+    element.showModal()
+    element.querySelector<HTMLInputElement>('[data-autofocus]')?.focus()
+    document.body.style.overflow = 'hidden'
+    return () => {
+      element.close()
+      document.body.style.overflow = previousOverflow
+    }
+  }, [open])
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-[8vh]" onMouseDown={onClose}>
-      <div className={cx('w-full rounded-2xl bg-white shadow-xl', wide ? 'max-w-3xl' : 'max-w-lg')} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <h3 className="text-base font-semibold text-slate-800">{title}</h3>
-          <button onClick={onClose} className="cursor-pointer text-xl leading-none text-slate-400 hover:text-slate-600">×</button>
+    <dialog ref={dialog} aria-labelledby={titleId} className={cx('app-dialog', wide ? 'max-w-3xl' : 'max-w-xl')} onCancel={(event) => { event.preventDefault(); onClose() }}>
+      {open && <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
+          <h2 id={titleId} className="text-xl font-semibold text-slate-900">{title}</h2>
+          <Button variant="ghost" size="sm" aria-label="Cerrar ventana" onClick={onClose}><Icon name="close" /></Button>
         </div>
-        <div className="space-y-4 px-6 py-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 rounded-b-2xl border-t border-slate-100 bg-slate-50 px-6 py-3">{footer}</div>}
-      </div>
-    </div>
+        <div className="min-h-0 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+        {footer && <div className="modal-footer flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4 sm:px-6">{footer}</div>}
+      </div>}
+    </dialog>
   )
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="px-5 py-10 text-center text-sm text-slate-400">{children}</div>
+  return <div className="px-5 py-8 text-center text-base leading-relaxed text-slate-500">{children}</div>
 }
 
 export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'accent' | 'brand' }) {
@@ -134,6 +141,17 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
       {sub && <div className="mt-1 text-xs text-slate-500">{sub}</div>}
     </div>
   )
+}
+
+const iconPaths = {
+  close: 'M6 6l12 12M18 6L6 18',
+  left: 'M19 12H5m7-7-7 7 7 7',
+  right: 'M5 12h14m-7-7 7 7-7 7',
+  check: 'M5 12l4 4L19 6',
+  trash: 'M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6',
+} as const
+export function Icon({ name }: { name: keyof typeof iconPaths }) {
+  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[name]} /></svg>
 }
 
 export const confirmAction = (msg: string) => window.confirm(msg)

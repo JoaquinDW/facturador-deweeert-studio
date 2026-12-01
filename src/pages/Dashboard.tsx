@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { usePreference } from '../usePreference'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../store'
 import { Badge, Button, Card, Empty, PageHeader, Stat } from '../components/ui'
@@ -9,9 +10,9 @@ import type { Task } from '../types'
 export function PeriodPicker({ value, onChange }: { value: string; onChange: (p: string) => void }) {
   return (
     <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-sm">
-      <button className="cursor-pointer px-3 py-2 text-slate-500 hover:text-brand" onClick={() => onChange(shiftPeriod(value, -1))}>‹</button>
+      <button aria-label="Mes anterior" className="min-h-11 min-w-11 cursor-pointer text-slate-500 hover:text-brand" onClick={() => onChange(shiftPeriod(value, -1))}>‹</button>
       <span className="min-w-36 text-center text-sm font-medium">{periodLabel(value)}</span>
-      <button className="cursor-pointer px-3 py-2 text-slate-500 hover:text-brand" onClick={() => onChange(shiftPeriod(value, 1))}>›</button>
+      <button aria-label="Mes siguiente" className="min-h-11 min-w-11 cursor-pointer text-slate-500 hover:text-brand" onClick={() => onChange(shiftPeriod(value, 1))}>›</button>
     </div>
   )
 }
@@ -20,7 +21,7 @@ export default function Dashboard() {
   const { data } = useStore()
   const nav = useNavigate()
   // Por defecto: el mes anterior (se factura a mes vencido)
-  const [period, setPeriod] = useState(shiftPeriod(currentPeriod(), -1))
+  const [period, setPeriod] = usePreference<string>('dashboard.period', shiftPeriod(currentPeriod(), -1), (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v))
   const [newTask, setNewTask] = useState(false)
   const [completing, setCompleting] = useState<Task | null>(null)
 
@@ -54,7 +55,7 @@ export default function Dashboard() {
         }
       />
 
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         <Stat label="Recurrente mensual" value={money(mrr)} sub={`${active.filter((c) => c.maintenanceActive).length} clientes con mantenimiento`} />
         <Stat label={`Facturado ${periodLabel(period)}`} value={money(billed)} sub={`${periodInvoices.length} de ${active.length} clientes`} />
         <Stat label="Por cobrar" value={money(unpaidTotal)} sub={`${unpaid.length} facturas emitidas`} tone="accent" />
@@ -63,7 +64,7 @@ export default function Dashboard() {
 
       <Card
         className="mt-6"
-        title={<span className="flex items-center gap-3">Facturación del mes <PeriodPicker value={period} onChange={setPeriod} /></span>}
+        title={<span className="flex flex-wrap items-center gap-3">Facturación del mes <PeriodPicker value={period} onChange={setPeriod} /></span>}
       >
         {rows.length === 0 ? (
           <Empty>Todavía no hay clientes activos. <Link className="text-brand underline" to="/clientes">Agregá el primero</Link>.</Empty>

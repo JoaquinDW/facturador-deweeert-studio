@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { usePreference } from '../usePreference'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../store'
 import { Button, Card, Empty, Input, PageHeader } from '../components/ui'
@@ -10,7 +11,7 @@ export default function Clients() {
   const nav = useNavigate()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
-  const [showInactive, setShowInactive] = useState(false)
+  const [showInactive, setShowInactive] = usePreference<boolean>('clients.showInactive', false)
   const list = data.clients
     .filter((c) => showInactive || c.active)
     .filter((c) => `${c.name} ${c.contactName} ${c.website}`.toLowerCase().includes(q.toLowerCase()))
@@ -19,8 +20,8 @@ export default function Clients() {
   return (
     <>
       <PageHeader title="Clientes" subtitle={`${data.clients.filter((c) => c.active).length} activos`} actions={<Button variant="primary" onClick={() => setOpen(true)}>+ Nuevo cliente</Button>} />
-      <div className="mb-4 flex items-center gap-4">
-        <Input className="max-w-xs" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        <Input aria-label="Buscar clientes" className="max-w-xs" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="flex items-center gap-2 text-sm text-slate-500">
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="accent-brand" /> Mostrar inactivos
         </label>

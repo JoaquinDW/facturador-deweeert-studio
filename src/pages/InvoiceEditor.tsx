@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { readPreference, writePreference } from '../preferences'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
 import { Button, Card, Field, Input, NumberInput, PageHeader, Select, Textarea } from '../components/ui'
@@ -12,9 +13,9 @@ export default function InvoiceEditor() {
   const nav = useNavigate()
   const existing = id ? data.invoices.find((i) => i.id === id) : undefined
 
-  const [clientId, setClientId] = useState(existing?.clientId ?? params.get('cliente') ?? '')
+  const [clientId, setClientId] = useState(() => existing?.clientId ?? params.get('cliente') ?? readPreference('invoice.client', '', (value) => value === '' || data.clients.some((c) => c.active && c.id === value)))
   const [period, setPeriod] = useState(existing?.period ?? params.get('periodo') ?? shiftPeriod(currentPeriod(), -1))
-  const [number, setNumber] = useState(existing?.number ?? data.clients.find((c) => c.id === (params.get('cliente') ?? ''))?.nextInvoiceNumber ?? 1)
+  const [number, setNumber] = useState(existing?.number ?? data.clients.find((c) => c.id === clientId)?.nextInvoiceNumber ?? 1)
   const [date, setDate] = useState(existing?.date ?? todayISO())
   const [items, setItems] = useState<InvoiceItem[]>(existing?.items ?? [])
   const [adjustments, setAdjustments] = useState(existing?.adjustments ?? 0)
@@ -118,11 +119,12 @@ export default function InvoiceEditor() {
       />
 
       <Card>
-        <div className="grid grid-cols-4 gap-4 p-5">
-          <Field label="Cliente" className="col-span-2">
+        <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+          <Field label="Cliente" className="md:col-span-2">
             <Select
               value={clientId}
               onChange={(e) => {
+                writePreference('invoice.client', e.target.value)
                 setClientId(e.target.value)
                 setNumber(data.clients.find((c) => c.id === e.target.value)?.nextInvoiceNumber ?? 1)
               }}

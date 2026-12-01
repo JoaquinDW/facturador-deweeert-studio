@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { isOneOf, preferredClient, readPreference, writePreference } from '../preferences'
 import { useStore } from '../store'
 import type { Charge, Client, Task } from '../types'
 import { currentPeriod, lineTotal, money, syncTaskCharge, taskCategoryLabel, todayISO, uid } from '../utils'
@@ -65,7 +66,7 @@ export function ClientModal({ open, onClose, client, onSaved }: { open: boolean;
         </>
       }
     >
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Cliente / Proyecto *" hint="Aparece como “Proyecto” en la factura">
           <Input autoFocus value={c.name} onChange={(e) => set('name', e.target.value)} placeholder="Gonzamasmotos" />
         </Field>
@@ -87,8 +88,8 @@ export function ClientModal({ open, onClose, client, onSaved }: { open: boolean;
           Paga mantenimiento mensual
         </label>
         {c.maintenanceActive && (
-          <div className="mt-3 grid grid-cols-3 gap-4">
-            <Field label="Descripción en factura" className="col-span-2">
+          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Field label="Descripción en factura" className="sm:col-span-2">
               <Input value={c.maintenanceDescription} onChange={(e) => set('maintenanceDescription', e.target.value)} placeholder={`Mantenimiento ${c.website || c.name || 'sitio.com'}`} />
             </Field>
             <Field label="Monto mensual"><NumberInput value={c.maintenanceAmount} onValue={(v) => set('maintenanceAmount', v)} /></Field>
@@ -107,7 +108,7 @@ export function ClientModal({ open, onClose, client, onSaved }: { open: boolean;
         {c.recurring.length > 0 && (
           <div className="mt-3 space-y-2">
             {c.recurring.map((r, i) => (
-              <div key={recurringIds[i]} className="grid grid-cols-[auto_1fr_80px_130px_auto] items-center gap-2">
+              <div key={recurringIds[i]} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[auto_minmax(0,1fr)_80px_130px_auto]">
                 <input type="checkbox" title="Activo" checked={r.active} className="accent-brand" onChange={(e) => set('recurring', c.recurring.map((x, j) => (j === i ? { ...x, active: e.target.checked } : x)))} />
                 <Input value={r.description} placeholder="Base de datos Plan Pro" onChange={(e) => set('recurring', c.recurring.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
                 <NumberInput value={r.quantity} title="Cantidad" onValue={(v) => set('recurring', c.recurring.map((x, j) => (j === i ? { ...x, quantity: v } : x)))} />
@@ -132,19 +133,21 @@ export function ClientModal({ open, onClose, client, onSaved }: { open: boolean;
 
 /* ---------------- Trabajo ---------------- */
 
-export function TaskModal({ open, onClose, task, clientId }: { open: boolean; onClose: () => void; task?: Task; clientId?: string }) {
+export function TaskModal({ open, onClose, task, clientId, onSaved }: { open: boolean; onClose: () => void; task?: Task; clientId?: string; onSaved?: (task: Task) => void }) {
   const { data, update } = useStore()
+  const titleInput = useRef<HTMLInputElement>(null)
+  const [savedNotice, setSavedNotice] = useState('')
   const blank = (): Task => {
-    const cid = clientId ?? data.clients.find((c) => c.active)?.id ?? ''
+    const cid = preferredClient(data.clients, readPreference('task.client', ''), clientId)
     const client = data.clients.find((c) => c.id === cid)
     return {
       id: '',
       clientId: cid,
       title: '',
       description: '',
-      category: 'desarrollo',
-      status: 'pendiente',
-      priority: 'media',
+      category: readPreference('task.category', 'desarrollo', isOneOf(['desarrollo', 'gestion', 'gasto', 'otro'])),
+      status: readPreference('task.status', 'pendiente', isOneOf(['pendiente', 'en_curso', 'hecho'])),
+      priority: readPreference('task.priority', 'media', isOneOf(['alta', 'media', 'baja'])),
       billable: false,
       billingDescription: '',
       billingQuantity: 1,
@@ -155,13 +158,19 @@ export function TaskModal({ open, onClose, task, clientId }: { open: boolean; on
   }
   const [t, setT] = useState<Task>(task ?? blank())
   useEffect(() => {
-    if (open) setT(task ? { ...task } : blank())
+    if (open) {
+      setT(task ? { ...task } : blank())
+      setSavedNotice('')
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, task, clientId])
-  const set = <K extends keyof Task>(k: K, v: Task[K]) => setT((p) => ({ ...p, [k]: v }))
+  const set = <K extends keyof Task>(k: K, v: Task[K]) => {
+    if (!task && ['clientId', 'category', 'priority', 'status'].includes(k)) writePreference(`task.${k === 'clientId' ? 'client' : k}`, v)
+    setT((p) => ({ ...p, [k]: v }))
+  }
   const linkedCharge = task?.chargeId ? data.charges.find((charge) => charge.id === task.chargeId) : undefined
   const billingLocked = !!linkedCharge?.invoiceId
-  const save = () => {
+  const save = (another = false) => {
     if (!t.title.trim() || !t.clientId) return
     const final: Task = {
       ...t,
@@ -178,7 +187,18 @@ export function TaskModal({ open, onClose, task, clientId }: { open: boolean; on
       else d.tasks.push(final)
       syncTaskCharge(d, final)
     })
-    onClose()
+    if (!task) {
+      writePreference('task.client', final.clientId)
+      writePreference('task.category', final.category)
+      writePreference('task.priority', final.priority)
+      writePreference('task.status', final.status)
+    }
+    onSaved?.(final)
+    if (another) {
+      setT({ ...blank(), clientId: final.clientId, billingUnitPrice: data.clients.find((client) => client.id === final.clientId)?.hourRate ?? data.settings.defaultHourRate })
+      setSavedNotice(`“${final.title}” se agregó. Podés cargar el siguiente.`)
+      titleInput.current?.focus()
+    } else onClose()
   }
   return (
     <Modal
@@ -189,32 +209,36 @@ export function TaskModal({ open, onClose, task, clientId }: { open: boolean; on
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button variant="primary" onClick={save} disabled={!t.title.trim() || !t.clientId}>Guardar</Button>
+          {!task && <Button onClick={() => save(true)} disabled={!t.title.trim() || !t.clientId}>Guardar y cargar otro</Button>}
+          <Button variant="primary" onClick={() => save()} disabled={!t.title.trim() || !t.clientId}>{task ? 'Guardar cambios' : 'Guardar trabajo'}</Button>
         </>
       }
     >
+      {savedNotice && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{savedNotice}</p>}
+      {!task && <p className="text-sm text-slate-600">Tus últimas selecciones se recuerdan en este navegador.</p>}
       <Field label="Cliente">
         <Select
           value={t.clientId}
           disabled={billingLocked}
           onChange={(e) => {
+            if (!task) writePreference('task.client', e.target.value)
             const client = data.clients.find((item) => item.id === e.target.value)
             setT((previous) => ({
               ...previous,
               clientId: e.target.value,
-              billingUnitPrice: previous.billingUnitPrice || client?.hourRate || data.settings.defaultHourRate,
+              billingUnitPrice: !task ? client?.hourRate ?? data.settings.defaultHourRate : previous.billingUnitPrice,
             }))
           }}
         >
           <option value="">Elegí un cliente…</option>
-          {data.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {data.clients.filter((c) => c.active || c.id === t.clientId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
       </Field>
       <Field label="Qué hay que hacer *">
-        <Input autoFocus value={t.title} onChange={(e) => set('title', e.target.value)} placeholder="Nuevo flujo de inicio de sesión" />
+        <Input ref={titleInput} autoFocus required value={t.title} onChange={(e) => set('title', e.target.value)} placeholder="Nuevo flujo de inicio de sesión" />
       </Field>
-      <Field label="Detalle"><Textarea value={t.description} onChange={(e) => set('description', e.target.value)} /></Field>
-      <div className="grid grid-cols-4 gap-4">
+      <Field label="Detalle (opcional)"><Textarea placeholder="Contexto, pasos o indicaciones para resolverlo" value={t.description} onChange={(e) => set('description', e.target.value)} /></Field>
+      <div className="grid grid-cols-2 gap-4">
         <Field label="Categoría">
           <Select value={t.category} disabled={billingLocked} onChange={(e) => set('category', e.target.value as Task['category'])}>
             {Object.entries(taskCategoryLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -244,7 +268,7 @@ export function TaskModal({ open, onClose, task, clientId }: { open: boolean; on
             <Field label="Descripción en factura">
               <Input disabled={billingLocked} value={t.billingDescription ?? ''} onChange={(e) => set('billingDescription', e.target.value)} placeholder={t.title || 'Descripción del trabajo'} />
             </Field>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field label="Cantidad / horas"><NumberInput disabled={billingLocked} value={t.billingQuantity ?? 1} onValue={(value) => set('billingQuantity', value)} /></Field>
               <Field label="Precio unitario"><NumberInput disabled={billingLocked} value={t.billingUnitPrice ?? 0} onValue={(value) => set('billingUnitPrice', value)} /></Field>
               <Field label="Mes a facturar"><Input disabled={billingLocked} type="month" value={t.billingPeriod ?? currentPeriod()} onChange={(e) => set('billingPeriod', e.target.value)} /></Field>
@@ -304,16 +328,20 @@ export function CompleteTaskModal({ task, onClose }: { task: Task | null; onClos
 export function ChargeModal({ open, onClose, charge, clientId, period }: { open: boolean; onClose: () => void; charge?: Charge; clientId?: string; period?: string }) {
   const { data, update } = useStore()
   const blank = (): Charge => {
-    const cid = clientId ?? data.clients.find((c) => c.active)?.id ?? ''
+    const cid = preferredClient(data.clients, readPreference('charge.client', ''), clientId)
     const cl = data.clients.find((c) => c.id === cid)
-    return { id: '', clientId: cid, period: period ?? currentPeriod(), date: todayISO(), description: '', quantity: 1, unitPrice: cl?.hourRate ?? 0, kind: 'desarrollo', invoiceId: null }
+    const kind = readPreference<Charge['kind']>('charge.kind', 'desarrollo', isOneOf(['desarrollo', 'gasto', 'otro']))
+    return { id: '', clientId: cid, period: period ?? currentPeriod(), date: todayISO(), description: '', quantity: 1, unitPrice: kind === 'desarrollo' ? cl?.hourRate ?? 0 : 0, kind, invoiceId: null }
   }
   const [c, setC] = useState<Charge>(charge ?? blank())
   useEffect(() => {
     if (open) setC(charge ? { ...charge } : blank())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, charge, clientId, period])
-  const set = <K extends keyof Charge>(k: K, v: Charge[K]) => setC((p) => ({ ...p, [k]: v }))
+  const set = <K extends keyof Charge>(k: K, v: Charge[K]) => {
+    if (!charge && k === 'kind') writePreference('charge.kind', v)
+    setC((p) => ({ ...p, [k]: v }))
+  }
   const locked = !!charge?.invoiceId
   const save = () => {
     if (!c.description.trim() || !c.clientId) return
@@ -338,11 +366,12 @@ export function ChargeModal({ open, onClose, charge, clientId, period }: { open:
       }
     >
       {locked && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">Este cargo ya está en una factura. Los cambios no modifican la factura emitida.</p>}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Cliente">
           <Select
             value={c.clientId}
             onChange={(e) => {
+              if (!charge) writePreference('charge.client', e.target.value)
               const cl = data.clients.find((x) => x.id === e.target.value)
               setC((p) => ({ ...p, clientId: e.target.value, unitPrice: p.kind === 'desarrollo' && cl ? cl.hourRate : p.unitPrice }))
             }}
@@ -362,7 +391,7 @@ export function ChargeModal({ open, onClose, charge, clientId, period }: { open:
       <Field label="Descripción en factura *">
         <Input autoFocus value={c.description} onChange={(e) => set('description', e.target.value)} placeholder="Actualización comprobante, nuevo flujo de inicio" />
       </Field>
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Cantidad"><NumberInput value={c.quantity} onValue={(v) => set('quantity', v)} /></Field>
         <Field label="Precio unitario" className="col-span-1"><NumberInput value={c.unitPrice} onValue={(v) => set('unitPrice', v)} /></Field>
         <Field label="Mes a facturar"><Input type="month" value={c.period} onChange={(e) => set('period', e.target.value)} /></Field>

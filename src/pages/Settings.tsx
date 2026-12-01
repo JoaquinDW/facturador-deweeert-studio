@@ -32,12 +32,12 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Ajustes" subtitle="Datos que aparecen en tus facturas" />
       <Card title="Tu estudio">
-        <div className="grid grid-cols-2 gap-4 p-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 p-5">
           <Field label="Nombre del estudio"><Input value={s.studioName} onChange={(e) => set('studioName', e.target.value)} /></Field>
           <Field label="Ubicación"><Input value={s.studioLocation} onChange={(e) => set('studioLocation', e.target.value)} /></Field>
           <Field label="Pagar a"><Input value={s.payTo} onChange={(e) => set('payTo', e.target.value)} /></Field>
           <Field label="Valor hora por defecto" hint="Se usa para clientes nuevos"><NumberInput value={s.defaultHourRate} onValue={(v) => set('defaultHourRate', v)} /></Field>
-          <Field label="Datos de pago (opcional)" hint="Se imprime al pie de la factura: CBU, alias, etc." className="col-span-2">
+          <Field label="Datos de pago (opcional)" hint="Se imprime al pie de la factura: CBU, alias, etc." className="sm:col-span-2">
             <Textarea rows={2} value={s.paymentInfo} onChange={(e) => set('paymentInfo', e.target.value)} placeholder="Alias: deweert.studio · CBU 000…" />
           </Field>
         </div>
@@ -49,7 +49,7 @@ export default function SettingsPage() {
               ? 'Todo se guarda automáticamente en Neon Postgres, con copias diarias en Neon Object Storage.'
               : <>Todo se guarda automáticamente en <code className="rounded bg-slate-100 px-1">data/data.json</code> dentro de la carpeta del proyecto, con copias diarias en <code className="rounded bg-slate-100 px-1">data/backups/</code>.</>}
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button onClick={exportJson}>Descargar backup</Button>
             <Button onClick={() => file.current?.click()}>Importar backup…</Button>
             <input ref={file} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />

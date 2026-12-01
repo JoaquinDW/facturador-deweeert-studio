@@ -9,7 +9,27 @@
   --color-brand-dark: #1b246d;
   --color-brand-soft: #6b63e0;
   --color-accent: #e5157a;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
 }
 
-body { @apply bg-slate-50 text-slate-800 antialiased; }
+body { @apply bg-slate-50 text-slate-800 antialiased; line-height: 1.5; }
+::selection { background: #25318f; color: white; }
+input, textarea { caret-color: var(--color-brand); }
+:where(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+aside :where(button, a):focus-visible { outline-color: white; }
+input[type=checkbox] { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+.text-slate-400 { color: var(--color-slate-500); }
+.card-content { overflow-x: auto; }
+.card-content > table { min-width: 42rem; }
+.app-dialog { width: calc(100% - 2rem); max-height: calc(100dvh - 2rem); margin: auto; padding: 0; border: 0; border-radius: 1rem; color: inherit; background: white; box-shadow: 0 24px 64px rgb(15 23 42 / 0.22); }
+.app-dialog::backdrop { background: rgb(15 23 42 / 0.5); }
+.app-dialog:not([open]) { display: none; }
+.app-dialog .modal-footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+@media (max-width: 479px) {
+  .modal-footer > button { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
 input[type=number]::-webkit-inner-spin-button { opacity: .4; }

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { isOneOf } from '../preferences'
+import { usePreference } from '../usePreference'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store'
 import { Badge, Button, Card, Empty, PageHeader, Select } from '../components/ui'
@@ -8,8 +9,8 @@ import { fmtDate, invoiceTotal, money, periodLabel } from '../utils'
 export default function Invoices() {
   const { data } = useStore()
   const nav = useNavigate()
-  const [status, setStatus] = useState('')
-  const [client, setClient] = useState('')
+  const [status, setStatus] = usePreference<string>('invoices.filter.status', '', isOneOf(['', 'emitida', 'pagada', 'anulada']))
+  const [client, setClient] = usePreference<string>('invoices.filter.client', '', (v) => v === '' || data.clients.some((c) => c.id === v))
   const list = data.invoices
     .filter((i) => !status || i.status === status)
     .filter((i) => !client || i.clientId === client)
@@ -23,12 +24,12 @@ export default function Invoices() {
         subtitle={client ? `Próximo número: ${data.clients.find((c) => c.id === client)?.nextInvoiceNumber}` : 'Numeración independiente por cliente'}
         actions={<Button variant="primary" onClick={() => nav('/facturas/nueva')}>+ Nueva factura</Button>}
       />
-      <div className="mb-4 flex items-center gap-3">
-        <Select className="max-w-56" value={client} onChange={(e) => setClient(e.target.value)}>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Select aria-label="Filtrar facturas por cliente" className="sm:max-w-56" value={client} onChange={(e) => setClient(e.target.value)}>
           <option value="">Todos los clientes</option>
           {data.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
-        <Select className="max-w-44" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <Select aria-label="Filtrar facturas por estado" className="sm:max-w-56" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">Todos los estados</option>
           <option value="emitida">Emitidas (impagas)</option>
           <option value="pagada">Pagadas</option>
@@ -55,7 +56,7 @@ export default function Invoices() {
             <tbody className="divide-y divide-slate-100">
               {list.map((i) => (
                 <tr key={i.id} className="cursor-pointer hover:bg-slate-50" onClick={() => nav(`/facturas/${i.id}`)}>
-                  <td className="px-5 py-3 font-semibold text-brand">{i.number}</td>
+                  <td className="px-5 py-3 font-semibold text-brand"><button className="cursor-pointer underline-offset-4 hover:underline" aria-label={`Ver factura ${i.number} de ${i.client.name}`} onClick={(e) => { e.stopPropagation(); nav(`/facturas/${i.id}`) }}>{i.number}</button></td>
                   <td className="px-5 py-3">{i.client.name}</td>
                   <td className="px-5 py-3">{periodLabel(i.period)}</td>
                   <td className="px-5 py-3 text-slate-500">{fmtDate(i.date)}</td>

@@ -59,7 +59,7 @@ export default function ClientDetail() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card title="Mensual fijo" className="col-span-1">
           <div className="space-y-2 px-5 py-4 text-sm">
             {c.maintenanceActive ? (
@@ -82,7 +82,7 @@ export default function ClientDetail() {
         </Card>
 
         <Card
-          className="col-span-2"
+          className="xl:col-span-2"
           title="Trabajos"
           actions={
             <>
@@ -96,7 +96,7 @@ export default function ClientDetail() {
           ) : (
             <ul className="divide-y divide-slate-100">
               {tasks.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 px-5 py-3">
+                <li key={t.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                   {t.status === 'hecho' ? (
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-[10px] text-white">✓</span>
                   ) : (

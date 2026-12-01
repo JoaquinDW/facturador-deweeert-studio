@@ -26,6 +26,13 @@ y cada día queda una copia en `data/backups/`. Para probar el login en local: `
 
 ## Cómo funciona
 
+- Las selecciones de trabajos nuevos (cliente, categoría, prioridad y estado), los filtros,
+  el orden del tablero, los filtros de facturas y el mes del panel se recuerdan en este navegador.
+  El cliente explícito de una ficha o filtro tiene prioridad. Al editar, se conservan los valores
+  del registro; la edición no cambia las preferencias para trabajos nuevos.
+- **Guardar y cargar otro** agrega el trabajo y deja el formulario listo para el siguiente.
+  Los textos y montos no se guardan como preferencias.
+
 - **Clientes**: datos de contacto, mantenimiento mensual, valor hora y *gastos fijos mensuales*
   (Supabase, Resend, hosting…) que se re-facturan cada mes.
 - **Trabajos**: seguimiento por estado y categoría. Los importes facturables se cargan al crear el trabajo

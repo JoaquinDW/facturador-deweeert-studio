@@ -29,7 +29,7 @@ function SaveIndicator() {
   } as const
   const [dot, text] = map[saveState]
   return (
-    <div className="flex items-center gap-2 text-xs text-white/60">
+    <div role="status" className="flex items-center gap-2 text-sm text-white/80">
       <span className={cx('h-2 w-2 rounded-full', dot)} />
       <span className="flex-1">{text}</span>
       {authEnabled && <button onClick={logout} className="cursor-pointer text-white/50 hover:text-white">Salir</button>}
@@ -41,20 +41,20 @@ export default function App() {
   const { data } = useStore()
   const openTasks = data.tasks.filter((t) => t.status !== 'hecho').length
   return (
-    <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-brand px-4 py-6 text-white print:hidden">
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      <aside className="flex w-full shrink-0 flex-col bg-brand px-4 py-4 text-white lg:sticky lg:top-0 lg:h-screen lg:w-60 lg:py-6 print:hidden">
         <div className="px-2">
           <div className="text-lg font-semibold text-white">{data.settings.studioName}</div>
-          <div className="text-xs text-white/50">Clientes y facturación</div>
+          <div className="text-sm text-white/75">Clientes y facturación</div>
         </div>
-        <nav className="mt-8 flex flex-1 flex-col gap-1">
+        <nav aria-label="Navegación principal" className="my-4 flex gap-1 overflow-x-auto lg:mt-8 lg:flex-1 lg:flex-col">
           {nav.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.to === '/'}
               className={({ isActive }) =>
-                cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition', isActive ? 'bg-white/15 font-medium text-white' : 'text-white/70 hover:bg-white/10 hover:text-white')
+                cx('flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-base transition-colors', isActive ? 'bg-white/15 font-medium text-white' : 'text-white/80 hover:bg-white/10 hover:text-white')
               }
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -69,8 +69,8 @@ export default function App() {
           <SaveIndicator />
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-8 py-8">
-        <div className="mx-auto max-w-6xl">
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div className="mx-auto max-w-7xl">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/clientes" element={<Clients />} />
