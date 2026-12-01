@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Data } from './types'
 import seed from '../server/seed.json'
+import { isBillingUnit, resolveInvoiceUnit } from './billingUnits'
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'conflict'
 
@@ -27,8 +28,14 @@ function normalizeData(d: Data) {
     if (charge) {
       task.billingDescription ??= charge.description
       task.billingQuantity ??= charge.quantity
+      task.billingUnit ??= isBillingUnit(charge.unit) ? charge.unit : charge.kind === 'desarrollo' ? 'hora' : undefined
       task.billingUnitPrice ??= charge.unitPrice
       task.billingPeriod ??= charge.period
+    }
+  }
+  for (const invoice of d.invoices) {
+    for (const item of invoice.items) {
+      if (!isBillingUnit(item.unit)) item.unit = resolveInvoiceUnit(item, invoice, d)
     }
   }
   for (const client of d.clients) {

@@ -59,7 +59,7 @@ export default function InvoiceView() {
           </>
         }
       />
-      <div className="grid grid-cols-[1fr_260px] gap-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_260px]">
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <PDFViewer width="100%" height={880} showToolbar style={{ border: 0 }}>
             <InvoiceDocument invoice={inv} settings={data.settings} />

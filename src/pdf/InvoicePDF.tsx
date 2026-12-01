@@ -3,7 +3,8 @@ import roboto400 from '@fontsource/roboto/files/roboto-latin-400-normal.woff?url
 import roboto500 from '@fontsource/roboto/files/roboto-latin-500-normal.woff?url'
 import roboto700 from '@fontsource/roboto/files/roboto-latin-700-normal.woff?url'
 import type { Invoice, Settings } from '../types'
-import { fmtDate, invoiceFileName, lineTotal, money, qty, subtotal } from '../utils'
+import { fmtDate, invoiceFileName, lineTotal, money, periodLabel, subtotal } from '../utils'
+import { billingUnits, isBillingUnit, quantityWithUnit } from '../billingUnits'
 
 Font.register({
   family: 'Roboto',
@@ -16,42 +17,47 @@ Font.register({
 Font.registerHyphenationCallback((w) => [w])
 
 const NAVY = '#25318f'
-const VIOLET = '#6b63e0'
 const MAGENTA = '#e5157a'
 const GRAY = '#6b6b6b'
 const LIGHT = '#f3f3f3'
 const LINK = '#1155cc'
 
 const s = StyleSheet.create({
-  page: { fontFamily: 'Roboto', fontSize: 7.5, color: '#222', paddingTop: 50, paddingBottom: 50, paddingLeft: 82, paddingRight: 83 },
-  bar: { position: 'absolute', top: 53, left: 49, right: 50, height: 5, backgroundColor: NAVY },
-  studio: { marginTop: 26, fontSize: 15, color: VIOLET },
-  location: { marginTop: 18, fontSize: 7.5, color: GRAY },
-  title: { marginTop: 30, fontSize: 27, fontWeight: 700, color: NAVY },
-  date: { marginTop: 7, fontSize: 8.5, fontWeight: 700, color: MAGENTA },
-  metaRow: { flexDirection: 'row', marginTop: 15 },
-  metaCol1: { width: 139 },
-  metaCol2: { width: 102 },
-  metaLabel: { fontSize: 9, fontWeight: 500, color: '#333' },
-  metaValue: { marginTop: 7, fontSize: 7.5, color: GRAY },
-  divider: { marginTop: 19, borderBottomWidth: 0.75, borderBottomColor: '#bdbdbd' },
-  thead: { flexDirection: 'row', marginTop: 18, paddingBottom: 8 },
-  th: { fontSize: 9, fontWeight: 500, color: NAVY },
-  row: { flexDirection: 'row', alignItems: 'center', fontSize: 7.8, paddingVertical: 4, paddingHorizontal: 0 },
-  cDesc: { flex: 1, paddingRight: 8, paddingLeft: 2 },
-  cQty: { width: 50, textAlign: 'right' },
-  cUnit: { width: 120, textAlign: 'right' },
-  cTotal: { width: 75, textAlign: 'right', paddingRight: 2 },
-  muted: { color: GRAY },
-  totals: { flexDirection: 'row', marginTop: 6, borderTopWidth: 0.75, borderTopColor: '#bdbdbd', paddingTop: 6 },
-  notesLabel: { color: '#9a9a9a', width: 38 },
-  notes: { color: '#9a9a9a', flex: 1, paddingRight: 20 },
-  sumBox: { width: 180 },
-  sumRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 7 },
-  sumLabel: { color: NAVY, width: 100, textAlign: 'right', paddingRight: 22 },
-  sumValue: { width: 80, textAlign: 'right', fontWeight: 700, paddingRight: 2 },
-  total: { fontSize: 15.5, fontWeight: 700, color: MAGENTA, textAlign: 'right', marginTop: 1, paddingRight: 2 },
-  payment: { marginTop: 36, fontSize: 7.5, color: GRAY },
+  page: { fontFamily: 'Roboto', fontSize: 10, color: '#263044', paddingTop: 52, paddingBottom: 62, paddingHorizontal: 44 },
+  bar: { position: 'absolute', top: 31, left: 44, right: 44, height: 4, backgroundColor: NAVY },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 28 },
+  studio: { fontSize: 18, fontWeight: 500, color: NAVY },
+  location: { marginTop: 5, fontSize: 9, color: GRAY },
+  invoiceHeading: { textAlign: 'right' },
+  title: { fontSize: 27, lineHeight: 1.2, fontWeight: 700, color: NAVY },
+  number: { marginTop: 5, fontSize: 11, color: GRAY },
+  metaRow: { flexDirection: 'row', marginBottom: 24 },
+  metaCol: { width: '50%', paddingRight: 16 },
+  metaLabel: { fontSize: 9, color: GRAY, marginBottom: 4 },
+  client: { fontSize: 14, fontWeight: 500, color: NAVY, marginBottom: 3 },
+  metaValue: { fontSize: 10, color: '#263044', marginBottom: 6 },
+  date: { fontSize: 10, color: '#263044' },
+  sectionTitle: { fontSize: 12, fontWeight: 700, color: NAVY, marginBottom: 10 },
+  thead: { flexDirection: 'row', backgroundColor: NAVY, paddingVertical: 9, paddingHorizontal: 10 },
+  th: { fontSize: 9, fontWeight: 500, color: '#ffffff' },
+  row: { flexDirection: 'row', alignItems: 'flex-start', fontSize: 10, paddingVertical: 11, paddingHorizontal: 10, borderBottomWidth: 0.5, borderBottomColor: '#dfe3ed' },
+  cDesc: { flex: 1, paddingRight: 14 },
+  cBilling: { width: 140, paddingRight: 10 },
+  cTotal: { width: 98, textAlign: 'right' },
+  rate: { marginTop: 3, fontSize: 8.5, color: GRAY },
+  amount: { fontWeight: 500, color: '#263044' },
+  currency: { marginTop: 9, fontSize: 8.5, color: GRAY },
+  totals: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 16 },
+  sumBox: { width: 230 },
+  sumRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
+  sumLabel: { color: GRAY },
+  sumValue: { textAlign: 'right', fontWeight: 500 },
+  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: NAVY, paddingTop: 11, marginTop: 3 },
+  totalLabel: { fontSize: 11, fontWeight: 700, color: NAVY },
+  total: { fontSize: 19, fontWeight: 700, color: MAGENTA },
+  noteSection: { marginTop: 25, paddingTop: 12, borderTopWidth: 0.5, borderTopColor: '#dfe3ed' },
+  notesLabel: { fontSize: 10, fontWeight: 500, color: NAVY, marginBottom: 5 },
+  notes: { fontSize: 9, color: GRAY },
 })
 
 function Description({ text, link }: { text: string; link?: string }) {
@@ -74,69 +80,74 @@ export function InvoiceDocument({ invoice, settings }: { invoice: Invoice; setti
     <Document title={invoiceFileName(invoice).replace(/\.pdf$/, '')} author={settings.payTo} creator={settings.studioName}>
       <Page size="A4" style={s.page}>
         <View style={s.bar} fixed />
-        <Text style={s.studio}>{settings.studioName}</Text>
-        <Text style={s.location}>{settings.studioLocation}</Text>
-
-        <Text style={s.title}>Factura</Text>
-        <Text style={s.date}>Fecha: {fmtDate(invoice.date)}</Text>
-
-        <View style={s.metaRow}>
-          <View style={s.metaCol1}>
-            <Text style={s.metaLabel}>A la atención de</Text>
-            <Text style={s.metaValue}>{invoice.client.contactName || invoice.client.name}</Text>
+        <View style={s.header} wrap={false}>
+          <View>
+            <Text style={s.studio}>{settings.studioName}</Text>
+            <Text style={s.location}>{settings.studioLocation}</Text>
           </View>
-          <View style={s.metaCol2}>
-            <Text style={s.metaLabel}>Pagar a</Text>
+          <View style={s.invoiceHeading}>
+            <Text style={s.title}>Factura</Text>
+            <Text style={s.number}>N.º {invoice.number}</Text>
+          </View>
+        </View>
+        <View style={s.metaRow} wrap={false}>
+          <View style={s.metaCol}>
+            <Text style={s.metaLabel}>Cliente / proyecto</Text>
+            <Text style={s.client}>{invoice.client.name}</Text>
+            {invoice.client.contactName ? <Text style={s.metaValue}>A la atención de {invoice.client.contactName}</Text> : null}
+            <Text style={[s.metaLabel, { marginTop: 8 }]}>Prestador / pagar a</Text>
             <Text style={s.metaValue}>{settings.payTo}</Text>
           </View>
-          <View>
-            <Text style={s.metaLabel}>N.º de factura</Text>
-            <Text style={s.metaValue}>{invoice.number}</Text>
+          <View style={s.metaCol}>
+            <Text style={s.metaLabel}>Fecha de emisión</Text>
+            <Text style={s.metaValue}>{fmtDate(invoice.date)}</Text>
+            <Text style={[s.metaLabel, { marginTop: 8 }]}>Período facturado</Text>
+            <Text style={s.metaValue}>{periodLabel(invoice.period)}</Text>
           </View>
         </View>
-        <View style={[s.metaRow, { marginTop: 19 }]}>
-          <View style={s.metaCol1} />
-          <View>
-            <Text style={s.metaLabel}>Proyecto</Text>
-            <Text style={s.metaValue}>{invoice.client.name}</Text>
-          </View>
-        </View>
-
-        <View style={s.divider} />
-
-        <View style={s.thead}>
-          <Text style={[s.th, s.cDesc]}>Descripción</Text>
-          <Text style={[s.th, s.cQty]}>Cantidad</Text>
-          <Text style={[s.th, s.cUnit]}>Precio unitario</Text>
-          <Text style={[s.th, s.cTotal]}>Precio total</Text>
+        <Text style={s.sectionTitle} minPresenceAhead={65}>Detalle de los servicios</Text>
+        <View style={s.thead} minPresenceAhead={35} wrap={false}>
+          <Text style={[s.th, s.cDesc]}>Concepto</Text>
+          <Text style={[s.th, s.cBilling]}>Detalle de cobro</Text>
+          <Text style={[s.th, s.cTotal]}>Importe</Text>
         </View>
 
         {invoice.items.map((it, i) => (
           <View key={i} style={[s.row, { backgroundColor: i % 2 === 0 ? LIGHT : '#ffffff' }]} wrap={false}>
             <View style={s.cDesc}><Description text={it.description} link={it.link} /></View>
-            <Text style={[s.cQty, s.muted]}>{qty(it.quantity)}</Text>
-            <Text style={[s.cUnit, s.muted]}>{money(it.unitPrice)}</Text>
-            <Text style={[s.cTotal, s.muted]}>{money(lineTotal(it))}</Text>
+            <View style={s.cBilling}>
+              <Text>{quantityWithUnit(it.quantity, it.unit)}</Text>
+              <Text style={s.rate}>{money(it.unitPrice)} / {isBillingUnit(it.unit) ? billingUnits[it.unit].singular : 'unidad sin definir'}</Text>
+            </View>
+            <Text style={[s.cTotal, s.amount]}>{money(lineTotal(it))}</Text>
           </View>
         ))}
 
+        <Text style={s.currency}>Importes expresados en pesos argentinos (ARS).</Text>
         <View style={s.totals} wrap={false}>
-          <Text style={s.notesLabel}>Notas:</Text>
-          <Text style={s.notes}>{invoice.notes}</Text>
           <View style={s.sumBox}>
             <View style={s.sumRow}>
               <Text style={s.sumLabel}>Subtotal</Text>
               <Text style={s.sumValue}>{money(sub)}</Text>
             </View>
-            <View style={s.sumRow}>
-              <Text style={s.sumLabel}>Ajustes</Text>
-              <Text style={s.sumValue}>{money(invoice.adjustments || 0)}</Text>
+            {invoice.adjustments ? <View style={s.sumRow}>
+              <Text style={s.sumLabel}>{invoice.adjustments < 0 ? 'Descuento / ajuste' : 'Ajustes'}</Text>
+              <Text style={s.sumValue}>{money(invoice.adjustments)}</Text>
+            </View> : null}
+            <View style={s.totalRow}>
+              <Text style={s.totalLabel}>Total</Text>
+              <Text style={s.total}>{money(total)}</Text>
             </View>
-            <Text style={s.total}>{money(total)}</Text>
           </View>
         </View>
-
-        {settings.paymentInfo ? <Text style={s.payment}>{settings.paymentInfo}</Text> : null}
+        {invoice.notes ? <View style={s.noteSection} wrap={false}>
+          <Text style={s.notesLabel}>Notas</Text>
+          <Text style={s.notes}>{invoice.notes}</Text>
+        </View> : null}
+        {settings.paymentInfo ? <View style={s.noteSection} wrap={false}>
+          <Text style={s.notesLabel}>Datos para el pago</Text>
+          <Text style={s.notes}>{settings.paymentInfo}</Text>
+        </View> : null}
       </Page>
     </Document>
   )

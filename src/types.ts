@@ -1,4 +1,5 @@
 export type ID = string
+export type BillingUnit = 'hora' | 'mes' | 'servicio' | 'trabajo' | 'unidad'
 
 export interface Settings {
   studioName: string
@@ -13,6 +14,7 @@ export interface RecurringItem {
   id: ID
   description: string
   quantity: number
+  unit?: BillingUnit
   unitPrice: number
   active: boolean
 }
@@ -53,6 +55,7 @@ export interface Task {
   billable: boolean
   billingDescription?: string
   billingQuantity?: number
+  billingUnit?: BillingUnit
   billingUnitPrice?: number
   billingPeriod?: string
   dueDate?: string
@@ -71,6 +74,7 @@ export interface Charge {
   date: string // YYYY-MM-DD
   description: string
   quantity: number
+  unit?: BillingUnit
   unitPrice: number
   kind: ChargeKind
   invoiceId?: ID | null
@@ -80,6 +84,7 @@ export interface Charge {
 export interface InvoiceItem {
   description: string
   quantity: number
+  unit?: BillingUnit
   unitPrice: number
   /** Texto dentro de la descripción que se muestra como link (ej: el dominio) */
   link?: string

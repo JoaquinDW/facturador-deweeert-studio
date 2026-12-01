@@ -1,4 +1,5 @@
 import type { ChargeKind, Client, Data, Invoice, InvoiceItem, Task, TaskCategory } from './types'
+import { isBillingUnit } from './billingUnits'
 
 export const uid = (prefix = '') =>
   prefix + (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 12)
@@ -48,14 +49,15 @@ export const monthlyRecurring = (c: Client) =>
 export function suggestedItems(data: Data, client: Client, period: string): InvoiceItem[] {
   const items: InvoiceItem[] = []
   for (const r of client.recurring.filter((r) => r.active))
-    items.push({ description: r.description, quantity: r.quantity, unitPrice: r.unitPrice })
+    items.push({ description: r.description, quantity: r.quantity, unit: r.unit, unitPrice: r.unitPrice })
   for (const ch of data.charges.filter((c) => c.clientId === client.id && c.period === period && !c.invoiceId))
-    items.push({ description: ch.description, quantity: ch.quantity, unitPrice: ch.unitPrice, chargeId: ch.id })
+    items.push({ description: ch.description, quantity: ch.quantity, unit: isBillingUnit(ch.unit) ? ch.unit : ch.kind === 'desarrollo' ? 'hora' : undefined, unitPrice: ch.unitPrice, chargeId: ch.id })
   if (client.maintenanceActive && client.maintenanceAmount > 0) {
     const desc = client.maintenanceDescription || `Mantenimiento ${client.website || client.name}`
     items.push({
       description: desc,
       quantity: 1,
+      unit: 'mes',
       unitPrice: client.maintenanceAmount,
       link: client.website && desc.includes(client.website) ? client.website : undefined,
     })
@@ -86,6 +88,7 @@ export function syncTaskCharge(data: Data, task: Task) {
     date: task.doneAt?.slice(0, 10) ?? todayISO(),
     description: task.billingDescription?.trim() || task.title,
     quantity: task.billingQuantity ?? 1,
+    unit: task.billingUnit,
     unitPrice: task.billingUnitPrice ?? 0,
     kind: chargeKindForCategory(task.category),
     taskId: task.id,

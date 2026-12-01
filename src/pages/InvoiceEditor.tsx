@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { readPreference, writePreference } from '../preferences'
+import { billingUnits, isBillingUnit, quantityWithUnit } from '../billingUnits'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
 import { Button, Card, Field, Input, NumberInput, PageHeader, Select, Textarea } from '../components/ui'
@@ -70,7 +71,7 @@ export default function InvoiceEditor() {
   }
 
   const sub = subtotal(items)
-  const canSave = !!client && items.length > 0 && items.every((i) => i.description.trim()) && !numberTaken
+  const canSave = !!client && items.length > 0 && items.every((i) => i.description.trim()) && items.every((i) => isBillingUnit(i.unit)) && !numberTaken
 
   const save = () => {
     if (!client || !canSave) return
@@ -148,7 +149,7 @@ export default function InvoiceEditor() {
         )}
       </Card>
 
-      <Card className="mt-6" title="Ítems" actions={<Button size="sm" onClick={() => addItem({ description: '', quantity: 1, unitPrice: client?.hourRate ?? 0 })}>+ Línea</Button>}>
+      <Card className="mt-6" title="Detalle de los servicios" actions={<Button size="sm" onClick={() => addItem({ description: '', quantity: 1, unit: 'hora', unitPrice: client?.hourRate ?? 0 })}>+ Línea</Button>}>
         {!client ? (
           <div className="px-5 py-10 text-center text-sm text-slate-400">Elegí un cliente para empezar.</div>
         ) : (
@@ -157,8 +158,9 @@ export default function InvoiceEditor() {
               <tr>
                 <th className="w-14" />
                 <th className="px-2 py-2 font-medium">Descripción</th>
-                <th className="w-24 px-2 py-2 text-right font-medium">Cantidad</th>
-                <th className="w-40 px-2 py-2 text-right font-medium">Precio unitario</th>
+                <th className="w-24 px-2 py-2 text-right font-medium">Horas / cantidad</th>
+                <th className="w-36 px-2 py-2 font-medium">Unidad de cobro</th>
+                <th className="w-40 px-2 py-2 text-right font-medium">Tarifa por unidad</th>
                 <th className="w-32 px-2 py-2 text-right font-medium">Total</th>
                 <th className="w-10" />
               </tr>
@@ -171,12 +173,13 @@ export default function InvoiceEditor() {
                     <button className="cursor-pointer px-0.5 hover:text-brand" onClick={() => moveItem(i, 1)}>▼</button>
                   </td>
                   <td className="px-2 py-1.5">
-                    <Input value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} placeholder="Descripción" />
+                    <Input aria-label={`Descripción del concepto ${i + 1}`} value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} placeholder="Descripción" />
                     {it.chargeId && <div className="mt-0.5 text-[11px] text-emerald-600">vinculado a un trabajo cargado</div>}
                   </td>
-                  <td className="px-2 py-1.5"><NumberInput className="text-right" value={it.quantity} onValue={(v) => setItem(i, { quantity: v })} /></td>
-                  <td className="px-2 py-1.5"><NumberInput className="text-right" value={it.unitPrice} onValue={(v) => setItem(i, { unitPrice: v })} /></td>
-                  <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">{money(lineTotal(it))}</td>
+                  <td className="px-2 py-1.5"><NumberInput aria-label={`${isBillingUnit(it.unit) ? billingUnits[it.unit].quantity : 'Cantidad'} del concepto ${i + 1}`} className="text-right" value={it.quantity} onValue={(v) => setItem(i, { quantity: v })} /></td>
+                  <td className="px-2 py-1.5"><Select aria-label={`Unidad del concepto ${i + 1}`} value={it.unit ?? ''} onChange={(e) => setItem(i, { unit: e.target.value as InvoiceItem['unit'] })}><option value="" disabled>Elegí unidad</option>{Object.entries(billingUnits).map(([key, label]) => <option key={key} value={key}>{label.singular}</option>)}</Select></td>
+                  <td className="px-2 py-1.5"><NumberInput aria-label={`${isBillingUnit(it.unit) ? billingUnits[it.unit].price : 'Tarifa'} del concepto ${i + 1}`} className="text-right" value={it.unitPrice} onValue={(v) => setItem(i, { unitPrice: v })} /></td>
+                  <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">{money(lineTotal(it))}<div className="mt-1 text-xs text-slate-500">{quantityWithUnit(it.quantity, it.unit)}</div></td>
                   <td className="pr-3 text-right"><Button size="sm" variant="danger" onClick={() => removeItem(i)}>✕</Button></td>
                 </tr>
               ))}
@@ -191,7 +194,7 @@ export default function InvoiceEditor() {
               {otherUnbilled.map((ch) => (
                 <button
                   key={ch.id}
-                  onClick={() => addItem({ description: ch.description, quantity: ch.quantity, unitPrice: ch.unitPrice, chargeId: ch.id })}
+                  onClick={() => addItem({ description: ch.description, quantity: ch.quantity, unit: ch.unit ?? (ch.kind === 'desarrollo' ? 'hora' : undefined), unitPrice: ch.unitPrice, chargeId: ch.id })}
                   className="cursor-pointer rounded-lg border border-dashed border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-600 hover:border-brand hover:text-brand"
                 >
                   + {ch.description} · {money(lineTotal(ch))} <span className="text-slate-400">({periodLabel(ch.period)})</span>
@@ -201,6 +204,7 @@ export default function InvoiceEditor() {
           </div>
         )}
 
+        {items.some((item) => !isBillingUnit(item.unit)) && <p role="alert" className="mx-5 my-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Elegí la unidad de cobro de cada concepto antes de guardar. Algunos registros anteriores no la tenían definida.</p>}
         <div className="grid grid-cols-[1fr_auto] gap-8 border-t border-slate-200 px-5 py-4">
           <Field label="Notas (aparecen en la factura)">
             <Textarea rows={2} value={notes} onChange={(e) => { setNotes(e.target.value); setNotesTouched(true) }} />
