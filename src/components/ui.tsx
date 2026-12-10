@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+import { periodLabel, shiftPeriod } from '../utils'
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ComponentProps, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -133,12 +135,60 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="px-5 py-8 text-center text-base leading-relaxed text-slate-500">{children}</div>
 }
 
-export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'accent' | 'brand' }) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+export function Stat({ label, value, sub, tone, to }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'accent' | 'brand' | 'success'; to?: string }) {
+  const body = (
+    <>
       <div className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</div>
-      <div className={cx('mt-2 text-2xl font-bold tabular-nums', tone === 'accent' ? 'text-accent' : 'text-brand')}>{value}</div>
+      <div className={cx('mt-2 text-2xl font-bold tabular-nums', tone === 'accent' ? 'text-accent' : tone === 'success' ? 'text-emerald-700' : 'text-brand')}>{value}</div>
       {sub && <div className="mt-1 text-xs text-slate-500">{sub}</div>}
+    </>
+  )
+  const base = 'block rounded-xl border border-slate-200 bg-white p-5 shadow-sm'
+  return to ? <Link to={to} className={cx(base, 'transition-colors hover:border-brand/40 hover:bg-slate-50')}>{body}</Link> : <div className={base}>{body}</div>
+}
+
+/** Selector de mes con flechas, salto directo y botón para volver al mes actual. */
+export function PeriodPicker({ value, onChange, max, today }: { value: string; onChange: (p: string) => void; max?: string; today?: string }) {
+  const atMax = !!max && value >= max
+  return (
+    <div className="inline-flex flex-wrap items-center gap-2">
+      <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-sm">
+        <button type="button" aria-label="Mes anterior" title="Mes anterior" className="min-h-11 min-w-11 cursor-pointer rounded-l-lg text-slate-500 hover:bg-slate-50 hover:text-brand" onClick={() => onChange(shiftPeriod(value, -1))}><span className="inline-flex justify-center"><Icon name="chevronLeft" /></span></button>
+        <label className="relative min-w-36 cursor-pointer px-1 text-center text-sm font-medium hover:text-brand">
+          <span aria-hidden="true">{periodLabel(value)}</span>
+          <input
+            type="month"
+            aria-label="Elegir mes"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            value={value}
+            max={max}
+            onChange={(e) => e.target.value && onChange(max && e.target.value > max ? max : e.target.value)}
+            onClick={(e) => { try { e.currentTarget.showPicker() } catch { /* navegador sin showPicker */ } }}
+          />
+        </label>
+        <button type="button" aria-label="Mes siguiente" title="Mes siguiente" disabled={atMax} className="min-h-11 min-w-11 cursor-pointer rounded-r-lg text-slate-500 hover:bg-slate-50 hover:text-brand disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent" onClick={() => onChange(shiftPeriod(value, 1))}><span className="inline-flex justify-center"><Icon name="chevronRight" /></span></button>
+      </div>
+      {today && value !== today && <Button size="sm" variant="ghost" onClick={() => onChange(today)}>Ir a {periodLabel(today).split(' ')[0].toLowerCase()}</Button>}
+    </div>
+  )
+}
+
+/** Control segmentado (pestañas compactas) para elegir una opción entre pocas. */
+export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; label: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cx('min-h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors', value === o.value ? 'bg-white text-brand shadow-sm' : 'text-slate-600 hover:text-slate-900')}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   )
 }
@@ -149,6 +199,10 @@ const iconPaths = {
   right: 'M5 12h14m-7-7 7 7-7 7',
   check: 'M5 12l4 4L19 6',
   trash: 'M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6',
+  chevronLeft: 'M15 18l-6-6 6-6',
+  chevronRight: 'M9 18l6-6-6-6',
+  download: 'M12 4v11m-5-5 5 5 5-5M5 20h14',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
 } as const
 export function Icon({ name }: { name: keyof typeof iconPaths }) {
   return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[name]} /></svg>

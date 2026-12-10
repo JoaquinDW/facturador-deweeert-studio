@@ -109,3 +109,5 @@ export const parseNum = (v: string) => {
   if (s.includes(',')) return Number(s.replace(/\./g, '').replace(',', '.')) || 0
   return Number(s) || 0
 }
+
+export { daysSince } from './dates'

@@ -40,6 +40,10 @@ y cada día queda una copia en `data/backups/`. Para probar el login en local: `
 - **Facturas**: al generar la factura de un cliente para un mes se precargan gastos fijos + trabajos del
   mes sin facturar + mantenimiento. Todo es editable. La numeración se autoincrementa por cliente.
   Desde la factura podés descargar el PDF, marcarla pagada o anularla.
+- **Listado de facturas**: abre siempre en el mes en curso (por fecha de emisión, o por mes facturado con el
+  selector "Agrupar por"). Con las flechas o tocando el nombre del mes se navega a meses anteriores; "Ver todos
+  los meses" quita el filtro. El mes queda en la URL, así "← Facturas" vuelve a la misma vista. Arriba se ve
+  facturado, cobrado y por cobrar del mes, y desde cada fila se puede marcar cobrada (con deshacer) o bajar el PDF.
 - **Panel**: por mes, qué clientes ya tienen factura y cuáles faltan, total recurrente y por cobrar.
 
 ## Estructura

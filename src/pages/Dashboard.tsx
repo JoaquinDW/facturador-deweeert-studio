@@ -2,20 +2,12 @@ import { useState } from 'react'
 import { usePreference } from '../usePreference'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../store'
-import { Badge, Button, Card, Empty, PageHeader, Stat } from '../components/ui'
+import { Badge, Button, Card, Empty, PageHeader, PeriodPicker, Stat } from '../components/ui'
 import { CompleteTaskModal, TaskModal } from '../components/forms'
 import { currentPeriod, fmtDate, invoiceTotal, lineTotal, money, monthlyRecurring, periodLabel, shiftPeriod, taskCategoryLabel } from '../utils'
 import type { Task } from '../types'
 
-export function PeriodPicker({ value, onChange }: { value: string; onChange: (p: string) => void }) {
-  return (
-    <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-sm">
-      <button aria-label="Mes anterior" className="min-h-11 min-w-11 cursor-pointer text-slate-500 hover:text-brand" onClick={() => onChange(shiftPeriod(value, -1))}>‹</button>
-      <span className="min-w-36 text-center text-sm font-medium">{periodLabel(value)}</span>
-      <button aria-label="Mes siguiente" className="min-h-11 min-w-11 cursor-pointer text-slate-500 hover:text-brand" onClick={() => onChange(shiftPeriod(value, 1))}>›</button>
-    </div>
-  )
-}
+export { PeriodPicker } from '../components/ui'
 
 export default function Dashboard() {
   const { data } = useStore()
@@ -58,13 +50,13 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         <Stat label="Recurrente mensual" value={money(mrr)} sub={`${active.filter((c) => c.maintenanceActive).length} clientes con mantenimiento`} />
         <Stat label={`Facturado ${periodLabel(period)}`} value={money(billed)} sub={`${periodInvoices.length} de ${active.length} clientes`} />
-        <Stat label="Por cobrar" value={money(unpaidTotal)} sub={`${unpaid.length} facturas emitidas`} tone="accent" />
-        <Stat label="Trabajos abiertos" value={open.length} sub={`${open.filter((t) => t.priority === 'alta').length} de prioridad alta`} />
+        <Stat label="Por cobrar" value={money(unpaidTotal)} sub={`${unpaid.length} facturas impagas · ver detalle`} tone="accent" to="/facturas?mes=todos&estado=emitida" />
+        <Stat label="Trabajos abiertos" value={open.length} sub={`${open.filter((t) => t.priority === 'alta').length} de prioridad alta`} to="/trabajos" />
       </div>
 
       <Card
         className="mt-6"
-        title={<span className="flex flex-wrap items-center gap-3">Facturación del mes <PeriodPicker value={period} onChange={setPeriod} /></span>}
+        title={<span className="flex flex-wrap items-center gap-3">Facturación del mes <PeriodPicker value={period} onChange={setPeriod} today={shiftPeriod(currentPeriod(), -1)} /></span>}
       >
         {rows.length === 0 ? (
           <Empty>Todavía no hay clientes activos. <Link className="text-brand underline" to="/clientes">Agregá el primero</Link>.</Empty>
@@ -116,7 +108,7 @@ export default function Dashboard() {
               const overdue = t.dueDate && t.dueDate < new Date().toISOString().slice(0, 10)
               return (
                 <li key={t.id} className="flex items-center gap-4 px-5 py-3">
-                  <button title="Marcar hecho" onClick={() => setCompleting(t)} className="h-5 w-5 shrink-0 cursor-pointer rounded-full border-2 border-slate-300 hover:border-emerald-500 hover:bg-emerald-50" />
+                  <button title="Marcar hecho" aria-label={`Marcar hecho: ${t.title}`} onClick={() => setCompleting(t)} className="h-5 w-5 shrink-0 cursor-pointer rounded-full border-2 border-slate-300 hover:border-emerald-500 hover:bg-emerald-50" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{t.title}</div>
                     <div className="text-xs text-slate-400">{c?.name} · {taskCategoryLabel[t.category]}{t.dueDate && <span className={overdue ? 'text-red-500' : ''}> · vence {fmtDate(t.dueDate)}</span>}</div>
