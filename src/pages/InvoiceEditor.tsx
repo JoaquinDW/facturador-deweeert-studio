@@ -3,6 +3,7 @@ import { readPreference, writePreference } from '../preferences'
 import { billingUnits, isBillingUnit, quantityWithUnit } from '../billingUnits'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useStore } from '../store'
+import { invoicesListPath } from './Invoices'
 import { Button, Card, Field, Input, NumberInput, PageHeader, Select, Textarea } from '../components/ui'
 import type { Invoice, InvoiceItem } from '../types'
 import { currentPeriod, lineTotal, money, periodLabel, shiftPeriod, subtotal, suggestedItems, todayISO, uid } from '../utils'
@@ -73,6 +74,12 @@ export default function InvoiceEditor() {
   const sub = subtotal(items)
   const canSave = !!client && items.length > 0 && items.every((i) => i.description.trim()) && items.every((i) => isBillingUnit(i.unit)) && !numberTaken
 
+  const blockReason = !client ? 'Elegí un cliente.'
+    : items.length === 0 ? 'Agregá al menos un concepto.'
+    : !items.every((i) => i.description.trim()) ? 'Completá la descripción de cada concepto.'
+    : !items.every((i) => isBillingUnit(i.unit)) ? 'Elegí la unidad de cobro de cada concepto.'
+    : numberTaken ? `El N.º ${number} ya está usado para este cliente.` : ''
+
   const save = () => {
     if (!client || !canSave) return
     const invId = existing?.id ?? uid('inv_')
@@ -107,14 +114,14 @@ export default function InvoiceEditor() {
 
   return (
     <>
-      <div className="mb-2 text-sm"><Link to="/facturas" className="text-slate-400 hover:text-brand">← Facturas</Link></div>
+      <div className="mb-2 text-sm"><Link to={existing ? `/facturas/${existing.id}` : invoicesListPath()} className="text-slate-400 hover:text-brand">{existing ? `← Factura N.º ${existing.number}` : '← Facturas'}</Link></div>
       <PageHeader
         title={existing ? `Editar factura N.º ${existing.number}` : 'Nueva factura'}
         subtitle="Se precarga el mantenimiento, los gastos fijos y los trabajos del mes. Podés editar todo."
         actions={
           <>
             <Button variant="ghost" onClick={() => nav(-1)}>Cancelar</Button>
-            <Button variant="primary" disabled={!canSave} onClick={save}>{existing ? 'Guardar cambios' : 'Crear factura'}</Button>
+            <Button variant="primary" disabled={!canSave} title={blockReason || undefined} onClick={save}>{existing ? 'Guardar cambios' : 'Crear factura'}</Button>
           </>
         }
       />
@@ -169,8 +176,8 @@ export default function InvoiceEditor() {
               {items.map((it, i) => (
                 <tr key={rowKeys[i]} className="border-t border-slate-100">
                   <td className="pl-3 text-slate-300">
-                    <button className="cursor-pointer px-0.5 hover:text-brand" onClick={() => moveItem(i, -1)}>▲</button>
-                    <button className="cursor-pointer px-0.5 hover:text-brand" onClick={() => moveItem(i, 1)}>▼</button>
+                    <button type="button" aria-label={`Subir concepto ${i + 1}`} title="Subir" disabled={i === 0} className="cursor-pointer px-0.5 hover:text-brand disabled:cursor-default disabled:opacity-30" onClick={() => moveItem(i, -1)}>▲</button>
+                    <button type="button" aria-label={`Bajar concepto ${i + 1}`} title="Bajar" disabled={i === items.length - 1} className="cursor-pointer px-0.5 hover:text-brand disabled:cursor-default disabled:opacity-30" onClick={() => moveItem(i, 1)}>▼</button>
                   </td>
                   <td className="px-2 py-1.5">
                     <Input aria-label={`Descripción del concepto ${i + 1}`} value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} placeholder="Descripción" />
@@ -180,7 +187,7 @@ export default function InvoiceEditor() {
                   <td className="px-2 py-1.5"><Select aria-label={`Unidad del concepto ${i + 1}`} value={it.unit ?? ''} onChange={(e) => setItem(i, { unit: e.target.value as InvoiceItem['unit'] })}><option value="" disabled>Elegí unidad</option>{Object.entries(billingUnits).map(([key, label]) => <option key={key} value={key}>{label.singular}</option>)}</Select></td>
                   <td className="px-2 py-1.5"><NumberInput aria-label={`${isBillingUnit(it.unit) ? billingUnits[it.unit].price : 'Tarifa'} del concepto ${i + 1}`} className="text-right" value={it.unitPrice} onValue={(v) => setItem(i, { unitPrice: v })} /></td>
                   <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">{money(lineTotal(it))}<div className="mt-1 text-xs text-slate-500">{quantityWithUnit(it.quantity, it.unit)}</div></td>
-                  <td className="pr-3 text-right"><Button size="sm" variant="danger" onClick={() => removeItem(i)}>✕</Button></td>
+                  <td className="pr-3 text-right"><Button size="sm" variant="danger" aria-label={`Quitar concepto ${i + 1}`} title="Quitar línea" onClick={() => removeItem(i)}>✕</Button></td>
                 </tr>
               ))}
             </tbody>
@@ -205,11 +212,11 @@ export default function InvoiceEditor() {
         )}
 
         {items.some((item) => !isBillingUnit(item.unit)) && <p role="alert" className="mx-5 my-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Elegí la unidad de cobro de cada concepto antes de guardar. Algunos registros anteriores no la tenían definida.</p>}
-        <div className="grid grid-cols-[1fr_auto] gap-8 border-t border-slate-200 px-5 py-4">
+        <div className="grid grid-cols-1 gap-6 border-t border-slate-200 px-5 py-4 md:grid-cols-[1fr_auto] md:gap-8">
           <Field label="Notas (aparecen en la factura)">
             <Textarea rows={2} value={notes} onChange={(e) => { setNotes(e.target.value); setNotesTouched(true) }} />
           </Field>
-          <div className="w-72 space-y-2 text-sm">
+          <div className="w-full space-y-2 text-sm md:w-72">
             <div className="flex justify-between"><span className="text-slate-500">Subtotal</span><span className="font-semibold tabular-nums">{money(sub)}</span></div>
             <div className="flex items-center justify-between gap-4">
               <span className="text-slate-500">Ajustes <span className="text-xs">(desc. negativo)</span></span>
@@ -217,6 +224,11 @@ export default function InvoiceEditor() {
             </div>
             <div className="flex justify-between border-t border-slate-100 pt-2 text-xl font-bold text-accent"><span>Total</span><span className="tabular-nums">{money(sub + adjustments)}</span></div>
           </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4">
+          {blockReason && <span className="mr-auto text-sm text-slate-500">{blockReason}</span>}
+          <Button variant="ghost" onClick={() => nav(-1)}>Cancelar</Button>
+          <Button variant="primary" disabled={!canSave} onClick={save}>{existing ? 'Guardar cambios' : 'Crear factura'}</Button>
         </div>
       </Card>
     </>
